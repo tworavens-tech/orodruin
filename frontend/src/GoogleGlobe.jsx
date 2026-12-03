@@ -12,8 +12,10 @@ import {
   Rectangle,
   ImageMaterialProperty,
   ClassificationType,
+  PolylineDashMaterialProperty,
 } from "cesium";
 import "cesium/Build/Cesium/Widgets/widgets.css";
+import { filterRFGeoJSON } from "./rfViewHelpers.js";
 
 const QUAD = { 1: "#3fb950", 2: "#58a6ff", 3: "#d29922", 4: "#f85149" };
 const FUEL = {
@@ -84,12 +86,13 @@ export default function GoogleGlobe(props) {
         } catch { setRfError("One or more simulated RF rasters could not be rendered."); }
       }
       if (layer.geojson?.features?.length) {
-        const source = await GeoJsonDataSource.load(layer.geojson, { clampToGround: true, strokeWidth: 3, markerColor: Color.WHITE });
+        const source = await GeoJsonDataSource.load(filterRFGeoJSON(snapshot, layer, view.enabled), { clampToGround: true, strokeWidth: 3, markerColor: Color.WHITE });
         if (run !== rfRenderSeq.current || viewerRef.current !== viewer || viewer.isDestroyed()) return;
         for (const entity of source.entities.values) {
           const color = entity.properties?.color?.getValue?.() || "#22c55e";
           const c = Color.fromCssColorString(color).withAlpha(opacity);
-          if (entity.polyline) { entity.polyline.material = c; entity.polyline.width = 3; entity.polyline.clampToGround = true; }
+          const dashed = entity.properties?.dashed?.getValue?.() === true;
+          if (entity.polyline) { entity.polyline.material = dashed ? new PolylineDashMaterialProperty({ color: c }) : c; entity.polyline.width = 3; entity.polyline.clampToGround = true; }
           if (entity.point) { entity.point.color = c; entity.point.pixelSize = 8; entity.point.outlineColor = Color.WHITE; entity.point.outlineWidth = 1; }
           if (entity.billboard) { entity.billboard.color = c; entity.billboard.scale = 0.75; }
           if (entity.polygon) { entity.polygon.material = c.withAlpha(opacity * 0.25); entity.polygon.outline = true; entity.polygon.outlineColor = c; }

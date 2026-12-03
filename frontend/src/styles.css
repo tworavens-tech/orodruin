@@ -104,6 +104,33 @@ html, body, #root {
 .rfsim-link-label select { margin-top: 3px; }
 .rfsim-metric { color: var(--text-hi); font: 10px var(--font-mono); line-height: 1.55; }
 .rfsim-note { color: var(--muted); font-size: 9px; line-height: 1.35; margin: 5px 0; }
+.rf-view-tabs { display: flex; flex-wrap: wrap; gap: 3px; margin: 6px 0; }
+.rf-view-tabs button { width: auto; margin: 0; padding: 3px 6px; font-size: 9px; color: var(--muted); background: var(--bg); }
+.rf-view-tabs button.on { color: var(--accent-hi); border-color: var(--accent); background: var(--accent-dim); }
+.rf-legend { display: flex; flex-wrap: wrap; gap: 5px 8px; margin: 5px 0; font-size: 9px; color: var(--muted); }
+.rf-legend span { display: inline-flex; gap: 3px; align-items: center; }
+.rf-legend i { width: 8px; height: 8px; display: inline-block; border-radius: 50%; }
+.rf-active-legends { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 5px 0; font-size: 9px; color: var(--text); }
+.rf-active-legends span { display: inline-flex; gap: 3px; align-items: center; }.rf-active-legends i { width: 10px; height: 4px; display: inline-block; }
+.rf-assessment { border-left: 3px solid var(--accent); background: rgba(8,11,16,.55); padding: 5px 7px; display: grid; gap: 2px; font-size: 10px; }
+.rf-assessment span { color: var(--text); line-height: 1.35; }
+.rf-margin-row { display: grid; grid-template-columns: 76px 1fr 62px; gap: 5px; align-items: center; margin: 4px 0; font-size: 9px; color: var(--muted); }
+.rf-margin-row strong { color: var(--text-hi); font: 9px var(--font-mono); text-align: right; }
+.rf-margin-track { height: 8px; position: relative; background: rgba(148,163,184,.12); overflow: hidden; }
+.rf-margin-track i { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--text-hi); opacity: .55; }
+.rf-margin-track b { position: absolute; top: 1px; bottom: 1px; opacity: .85; }
+.rf-budget { display: grid; gap: 3px; margin: 6px 0; font-size: 10px; }
+.rf-budget b { color: var(--text-hi); }
+.rf-budget div { display: flex; justify-content: space-between; color: var(--muted); }
+.rf-budget strong { color: var(--text); font-family: var(--font-mono); }
+.rf-ems { border-top: 1px solid var(--border); margin-top: 7px; padding-top: 7px; font-size: 10px; color: var(--muted); }
+.rf-ems b { color: var(--accent-hi); }.rf-ems p { margin: 4px 0; }
+.rf-range-curve { display: block; width: 100%; height: 86px; background: rgba(8,11,16,.45); margin: 5px 0; }
+.rf-range-curve line { stroke: #64748b; stroke-width: 1; stroke-dasharray: 3 2; }.rf-range-curve polyline { fill: none; stroke: #57c7e8; stroke-width: 2; }.rf-range-curve text { fill: #94a3b8; font: 8px var(--font-mono); }
+.rf-range-curve .reserve { stroke: #60a5fa; opacity: .75; stroke-dasharray: 2 2; }
+.rf-ems-link { display: block; margin: 7px 0; color: var(--accent-hi); font-size: 10px; }
+.rf-layer-group { margin: 5px 0; border-top: 1px solid rgba(49,89,106,.35); }.rf-layer-group summary { cursor: pointer; color: var(--text); font-size: 10px; padding: 4px 0; }
+.rfsim-layer small { grid-column: 1 / -1; color: var(--muted-2); font-size: 9px; line-height: 1.25; }
 
 .map-wrap { position: relative; }
 #map { position: absolute; inset: 0; }

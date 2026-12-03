@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { nightPolygon, terminatorLine } from "./terminator.js";
+import { filterRFGeoJSON } from "./rfViewHelpers.js";
 
 function angDist(lng1, lat1, lng2, lat2) {
   const r = (x) => (x * Math.PI) / 180;
@@ -205,12 +206,13 @@ export default function MapView({ query, version, tick = 0, onCount, onCamera, l
       }
       if (layer.geojson?.features?.length) {
         const source = `${id}-vectors`;
-        map.addSource(source, { type: "geojson", data: layer.geojson });
-        const line = `${source}-line`, point = `${source}-point`, fill = `${source}-fill`;
-        map.addLayer({ id: line, type: "line", source, filter: ["==", ["geometry-type"], "LineString"], layout: { visibility: shown ? "visible" : "none" }, paint: { "line-color": ["coalesce", ["get", "color"], "#22c55e"], "line-width": 3, "line-opacity": opacity } });
+        map.addSource(source, { type: "geojson", data: filterRFGeoJSON(snapshot, layer, view.enabled) });
+        const line = `${source}-line`, dashed = `${source}-dashed`, point = `${source}-point`, fill = `${source}-fill`;
+        map.addLayer({ id: line, type: "line", source, filter: ["all", ["==", ["geometry-type"], "LineString"], ["!=", ["get", "dashed"], true]], layout: { visibility: shown ? "visible" : "none" }, paint: { "line-color": ["coalesce", ["get", "color"], "#22c55e"], "line-width": 3, "line-opacity": opacity } });
+        map.addLayer({ id: dashed, type: "line", source, filter: ["all", ["==", ["geometry-type"], "LineString"], ["==", ["get", "dashed"], true]], layout: { visibility: shown ? "visible" : "none" }, paint: { "line-color": ["coalesce", ["get", "color"], "#64748b"], "line-width": 3, "line-opacity": opacity, "line-dasharray": [2, 2] } });
         map.addLayer({ id: point, type: "circle", source, filter: ["==", ["geometry-type"], "Point"], layout: { visibility: shown ? "visible" : "none" }, paint: { "circle-color": ["coalesce", ["get", "color"], "#22c55e"], "circle-radius": 6, "circle-stroke-width": 1, "circle-stroke-color": "#ffffff", "circle-opacity": opacity } });
         map.addLayer({ id: fill, type: "fill", source, filter: ["==", ["geometry-type"], "Polygon"], layout: { visibility: shown ? "visible" : "none" }, paint: { "fill-color": ["coalesce", ["get", "color"], "#22c55e"], "fill-opacity": opacity * 0.25 } }, beforeLabels(map));
-        rfIdsRef.current.push(line, point, fill, source);
+        rfIdsRef.current.push(line, dashed, point, fill, source);
       }
     }
     const b = snapshot.bounds;
