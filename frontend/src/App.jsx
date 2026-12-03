@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, lazy, Suspense } from "react";
+import { useEffect, useState, useRef, useCallback, lazy, Suspense } from "react";
 import MapView from "./MapView.jsx";
 import GraphView from "./GraphView.jsx";
 // Cesium is heavy (~MBs): only load the Google 3D globe when it's actually selected
@@ -15,6 +15,7 @@ import NewsFeed from "./NewsFeed.jsx";
 import AirLegend from "./AirLegend.jsx";
 import Settings from "./Settings.jsx";
 import Notepad from "./Notepad.jsx";
+import RFSimPanel from "./RFSimPanel.jsx";
 import { useT } from "./i18n.js";
 
 let _camUid = 1;
@@ -49,6 +50,10 @@ function _loadUI() {
 }
 const _UI = _loadUI();
 const _init = (k, fb) => (_UI[k] !== undefined ? _UI[k] : fb);
+const sameControls = (a, b) => {
+  const ak = Object.keys(a || {}), bk = Object.keys(b || {});
+  return ak.length === bk.length && ak.every((key) => a[key] === b[key]);
+};
 
 export default function App() {
   const [lang, setLang] = useState(_P.get("lang") || _init("lang", "fr"));
@@ -179,6 +184,17 @@ export default function App() {
   useEffect(() => { fetch("/api/config").then((r) => r.json()).then((c) => setPublicMode(!!c.public_mode)).catch(() => {}); }, []);
   const [showGoogleHD, setShowGoogleHD] = useState(false);
   const [basemap, setBasemap] = useState(_P.get("basemap") || _init("basemap", "globe"));
+  const [rfView, setRfView] = useState({ snapshot: null, stale: false, enabled: {}, opacity: {}, fitRequest: 0 });
+  const setRFSnapshot = useCallback((snapshot, stale, enabled = {}, opacity = {}, fit = false) => {
+    setRfView((current) => {
+      const next = snapshot || current.snapshot;
+      const nextStale = typeof stale === "boolean" ? stale : current.stale;
+      const nextFit = current.fitRequest + ((!!next && !current.snapshot) || fit ? 1 : 0);
+      if (next === current.snapshot && nextStale === current.stale && sameControls(enabled, current.enabled)
+        && sameControls(opacity, current.opacity) && nextFit === current.fitRequest) return current;
+      return { snapshot: next, stale: nextStale, enabled, opacity, fitRequest: nextFit };
+    });
+  }, []);
   const [menuOpen, setMenuOpen] = useState(false);
   const sidebarRef = useRef(null);
   useEffect(() => {
@@ -431,6 +447,7 @@ export default function App() {
         {markers.length > 0 && (
           <button className="secondary" onClick={() => setMarkers([])}>{t("markerClear")} ({markers.length})</button>
         )}
+        {tab === "map" && <RFSimPanel onSnapshot={setRFSnapshot} />}
 
         <label>{t("eventClass")}</label>
         <select value={filters.quad_class} onChange={(e) => setFilters({ ...filters, quad_class: e.target.value })}>
@@ -888,6 +905,7 @@ export default function App() {
                 showVessels={showVessels} showFlights={showFlights} showDisasters={showDisasters}
                 showCams={showCams} showCyber={showCyber} showPower={showPower}
                 showSats={showSats} showInfra={showInfra}
+                rfView={rfView}
               />
             </Suspense>
           ) : (
@@ -922,6 +940,7 @@ export default function App() {
               route={routeGeo}
               markers={markers}
               onMapClick={handleMapClick}
+              rfView={rfView}
             />
           )
         ) : (

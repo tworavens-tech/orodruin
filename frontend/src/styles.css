@@ -88,6 +88,23 @@ html, body, #root {
   text-transform: uppercase; border-bottom: 1px solid var(--border); padding-bottom: 12px;
 }
 
+.rfsim-panel { margin: 14px 0; padding: 9px; border: 1px solid #31596a; background: rgba(9, 22, 29, 0.78); }
+.rfsim-panel .section-title { margin-top: 0; color: var(--accent-hi); }
+.rfsim-status { margin: 5px 0 8px; color: #8eb4c4; font: 10px var(--font-mono); letter-spacing: .04em; }
+.rfsim-fit { width: auto; margin: 0 0 8px; padding: 4px 8px; font-size: 10px; }
+.rfsim-details summary { color: var(--text-hi); cursor: pointer; font-size: 10px; margin-bottom: 4px; }
+.rfsim-layers { max-height: 260px; overflow-y: auto; padding-right: 4px; }
+.rfsim-layer { padding: 6px 0; border-top: 1px solid rgba(49,89,106,.45); display: grid; grid-template-columns: 1fr 52px 34px; gap: 5px; align-items: center; font-size: 10px; }
+.rfsim-layer label { margin: 0; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rfsim-layer input[type="range"] { margin: 0; width: 52px; }
+.rfsim-layer > span { color: var(--muted); font: 9px var(--font-mono); }
+.rfsim-key { grid-column: 1 / -1; color: var(--muted); font-size: 9px; }
+.rfsim-key i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; vertical-align: -1px; }
+.rfsim-link-label { display: block; margin: 8px 0 3px; color: var(--muted); font-size: 10px; }
+.rfsim-link-label select { margin-top: 3px; }
+.rfsim-metric { color: var(--text-hi); font: 10px var(--font-mono); line-height: 1.55; }
+.rfsim-note { color: var(--muted); font-size: 9px; line-height: 1.35; margin: 5px 0; }
+
 .map-wrap { position: relative; }
 #map { position: absolute; inset: 0; }
 

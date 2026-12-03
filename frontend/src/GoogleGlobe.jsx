@@ -9,6 +9,9 @@ import {
   GeoJsonDataSource,
   Ellipsoid,
   EllipsoidalOccluder,
+  Rectangle,
+  ImageMaterialProperty,
+  ClassificationType,
 } from "cesium";
 import "cesium/Build/Cesium/Widgets/widgets.css";
 
@@ -45,6 +48,67 @@ export default function GoogleGlobe(props) {
   const pickTsRef = useRef(0);
   const [error, setError] = useState(null);
   const [notes, setNotes] = useState([]); // projected note cards
+  const [rfError, setRfError] = useState("");
+  const rfRef = useRef({ sources: [], entities: [] });
+  const rfFittedRef = useRef(0);
+  const rfRenderSeq = useRef(0);
+  const rfViewRef = useRef(props.rfView);
+  rfViewRef.current = props.rfView;
+
+  function clearRF(viewer) {
+    if (!viewer || viewer.isDestroyed()) return;
+    for (const source of rfRef.current.sources) viewer.dataSources.remove(source);
+    for (const entity of rfRef.current.entities) viewer.entities.remove(entity);
+    rfRef.current = { sources: [], entities: [] };
+  }
+  async function renderRF(view = rfViewRef.current) {
+    const viewer = viewerRef.current;
+    if (!viewer || viewer.isDestroyed()) return;
+    const run = ++rfRenderSeq.current;
+    clearRF(viewer); setRfError("");
+    const snapshot = view?.snapshot;
+    if (!snapshot) return;
+    const active = [];
+    for (const layer of snapshot.layers || []) {
+      const shown = view.enabled?.[layer.id] ?? layer.visible ?? true;
+      if (!shown) continue;
+      const opacity = view.opacity?.[layer.id] ?? layer.opacity ?? (layer.image_data_url ? 0.25 : 0.85);
+      if (layer.image_data_url && layer.bounds) {
+        const b = layer.bounds;
+        try {
+          rfRef.current.entities.push(viewer.entities.add({ name: `${layer.title} (simulated)`,
+            rectangle: { coordinates: Rectangle.fromDegrees(b.west, b.south, b.east, b.north),
+              material: new ImageMaterialProperty({ image: layer.image_data_url, transparent: true, color: Color.WHITE.withAlpha(opacity) }),
+              classificationType: ClassificationType.BOTH },
+          }));
+        } catch { setRfError("One or more simulated RF rasters could not be rendered."); }
+      }
+      if (layer.geojson?.features?.length) {
+        const source = await GeoJsonDataSource.load(layer.geojson, { clampToGround: true, strokeWidth: 3, markerColor: Color.WHITE });
+        if (run !== rfRenderSeq.current || viewerRef.current !== viewer || viewer.isDestroyed()) return;
+        for (const entity of source.entities.values) {
+          const color = entity.properties?.color?.getValue?.() || "#22c55e";
+          const c = Color.fromCssColorString(color).withAlpha(opacity);
+          if (entity.polyline) { entity.polyline.material = c; entity.polyline.width = 3; entity.polyline.clampToGround = true; }
+          if (entity.point) { entity.point.color = c; entity.point.pixelSize = 8; entity.point.outlineColor = Color.WHITE; entity.point.outlineWidth = 1; }
+          if (entity.billboard) { entity.billboard.color = c; entity.billboard.scale = 0.75; }
+          if (entity.polygon) { entity.polygon.material = c.withAlpha(opacity * 0.25); entity.polygon.outline = true; entity.polygon.outlineColor = c; }
+        }
+        const added = await viewer.dataSources.add(source);
+        if (run !== rfRenderSeq.current || viewerRef.current !== viewer || viewer.isDestroyed()) {
+          if (!viewer.isDestroyed()) viewer.dataSources.remove(added);
+          return;
+        }
+        rfRef.current.sources.push(added); active.push(added);
+      }
+    }
+    const b = snapshot.bounds;
+    if (view.fitRequest && b && rfFittedRef.current !== view.fitRequest) {
+      rfFittedRef.current = view.fitRequest;
+      spinRef.current = false;
+      viewer.camera.flyTo({ destination: Rectangle.fromDegrees(b.west, b.south, b.east, b.north), duration: 0.9 });
+    }
+  }
 
   useEffect(() => {
     let destroyed = false;
@@ -91,7 +155,7 @@ export default function GoogleGlobe(props) {
       const pickTimer = setInterval(pickNotes, 3500);
       viewer._osintTimers = [feedTimer, pickTimer];
 
-      if (!destroyed) reconcile();
+      if (!destroyed) { reconcile(); renderRF().catch(() => setRfError("Simulated RF layers could not be rendered.")); }
     })();
 
     return () => {
@@ -214,6 +278,9 @@ export default function GoogleGlobe(props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
   useEffect(() => { reconcile(); });
+  useEffect(() => { renderRF(props.rfView).catch(() => setRfError("Simulated RF layers could not be rendered.")); return () => { rfRenderSeq.current += 1; }; /* rendered layers are replaced on each update */
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.rfView.snapshot, props.rfView.enabled, props.rfView.opacity, props.rfView.fitRequest]);
 
   return (
     <div style={{ position: "absolute", inset: 0 }}>
@@ -241,6 +308,7 @@ export default function GoogleGlobe(props) {
         </div>
       )}
       {error && <div className="globe-error">{error}</div>}
+      {rfError && <div className="globe-error">SIMULATED RF: {rfError}</div>}
     </div>
   );
 }

@@ -44,6 +44,7 @@ from app.api import (
     satellite,
     vessels,
     weather,
+    rfsim,
 )
 from app.db import Base, engine
 
@@ -105,6 +106,7 @@ app.include_router(prediction.router)
 app.include_router(roads.router)
 app.include_router(route.router)
 app.include_router(tv.router)
+app.include_router(rfsim.router)
 
 
 @app.get("/health")

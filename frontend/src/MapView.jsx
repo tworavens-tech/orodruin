@@ -176,6 +176,50 @@ export default function MapView({ query, version, tick = 0, onCount, onCamera, l
   const [satOverlay, setSatOverlay] = useState([]);
   const satTsRef = useRef(0);
   const [colOffset, setColOffset] = useState({ left: 0, right: 0 });
+  const rfIdsRef = useRef([]);
+  const rfViewRef = useRef(props.rfView);
+  const rfFittedRef = useRef(0);
+  rfViewRef.current = props.rfView;
+
+  function clearRF(map) {
+    for (const id of rfIdsRef.current) {
+      try { if (map.getLayer(id)) map.removeLayer(id); } catch { /* style changed */ }
+      try { if (map.getSource(id)) map.removeSource(id); } catch { /* layer/source ordering */ }
+    }
+    rfIdsRef.current = [];
+  }
+  function renderRF(map, view = rfViewRef.current) {
+    if (!map || !map.isStyleLoaded()) return;
+    clearRF(map);
+    const snapshot = view?.snapshot;
+    if (!snapshot) return;
+    for (const layer of snapshot.layers || []) {
+      const id = `rfsim-${encodeURIComponent(String(layer.id))}`;
+      const shown = view.enabled?.[layer.id] ?? layer.visible ?? true;
+      const opacity = view.opacity?.[layer.id] ?? layer.opacity ?? (layer.image_data_url ? 0.25 : 0.85);
+      if (layer.image_data_url && layer.bounds) {
+        const b = layer.bounds;
+        map.addSource(id, { type: "image", url: layer.image_data_url, coordinates: [[b.west, b.north], [b.east, b.north], [b.east, b.south], [b.west, b.south]] });
+        map.addLayer({ id, type: "raster", source: id, layout: { visibility: shown ? "visible" : "none" }, paint: { "raster-opacity": opacity, "raster-resampling": "nearest" } }, beforeLabels(map));
+        rfIdsRef.current.push(id);
+      }
+      if (layer.geojson?.features?.length) {
+        const source = `${id}-vectors`;
+        map.addSource(source, { type: "geojson", data: layer.geojson });
+        const line = `${source}-line`, point = `${source}-point`, fill = `${source}-fill`;
+        map.addLayer({ id: line, type: "line", source, filter: ["==", ["geometry-type"], "LineString"], layout: { visibility: shown ? "visible" : "none" }, paint: { "line-color": ["coalesce", ["get", "color"], "#22c55e"], "line-width": 3, "line-opacity": opacity } });
+        map.addLayer({ id: point, type: "circle", source, filter: ["==", ["geometry-type"], "Point"], layout: { visibility: shown ? "visible" : "none" }, paint: { "circle-color": ["coalesce", ["get", "color"], "#22c55e"], "circle-radius": 6, "circle-stroke-width": 1, "circle-stroke-color": "#ffffff", "circle-opacity": opacity } });
+        map.addLayer({ id: fill, type: "fill", source, filter: ["==", ["geometry-type"], "Polygon"], layout: { visibility: shown ? "visible" : "none" }, paint: { "fill-color": ["coalesce", ["get", "color"], "#22c55e"], "fill-opacity": opacity * 0.25 } }, beforeLabels(map));
+        rfIdsRef.current.push(line, point, fill, source);
+      }
+    }
+    const b = snapshot.bounds;
+    if (view.fitRequest && b && rfFittedRef.current !== view.fitRequest) {
+      rfFittedRef.current = view.fitRequest;
+      spinRef.current = false;
+      map.fitBounds([[b.west, b.south], [b.east, b.north]], { padding: 70, duration: 900, maxZoom: 11 });
+    }
+  }
 
   // On the globe: lift satellites a few pixels off the surface (fixed screen offset,
   // so it survives zoom) along the outward radial from the view centre → "orbit" feel.
@@ -992,6 +1036,23 @@ export default function MapView({ query, version, tick = 0, onCount, onCamera, l
     });
     // generic map click → used by marker mode (App decides whether to add a pin)
     map.on("click", (e) => {
+      const rfLayers = rfIdsRef.current.filter((id) => map.getLayer(id));
+      const feature = rfLayers.length ? map.queryRenderedFeatures(e.point, { layers: rfLayers })[0] : null;
+      if (feature) {
+        const p = feature.properties || {};
+        const card = document.createElement("div");
+        const title = document.createElement("h4"); title.textContent = p.name || "Simulated RF feature"; card.append(title);
+        const metric = (key, label) => {
+          const value = p[key];
+          if (value === null || value === undefined || value === "" || !Number.isFinite(Number(value))) return "";
+          return ` · ${label} ${Number(value).toFixed(1)} dB`;
+        };
+        const detail = document.createElement("div"); detail.className = "popup-meta";
+        detail.textContent = `SIMULATED · ${p.status || p.kind || "RF layer"}${metric("margin_db", "margin")}${metric("clean_margin_db", "clean")}${metric("jammed_margin_db", "jammed")}${metric("degradation_db", "degradation")}`;
+        card.append(detail);
+        new maplibregl.Popup({ maxWidth: "300px", closeOnClick: false }).setLngLat(e.lngLat).setDOMContent(card).addTo(map);
+        return;
+      }
       if (onMapClickRef.current) onMapClickRef.current({ lat: e.lngLat.lat, lon: e.lngLat.lng });
     });
     map.on("mousedown", () => { spinRef.current = false; });
@@ -1093,6 +1154,7 @@ export default function MapView({ query, version, tick = 0, onCount, onCamera, l
       addRouteLayer(map);
       if (route && map.getSource("route")) map.getSource("route").setData(route);
       applyVisibility(map);
+      renderRF(map);
     });
 
     map.on("load", load);
@@ -1494,6 +1556,13 @@ export default function MapView({ query, version, tick = 0, onCount, onCamera, l
     return () => { clearInterval(loadTimer); clearInterval(pickTimer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [basemap]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (map.isStyleLoaded()) renderRF(map, props.rfView);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.rfView.snapshot, props.rfView.enabled, props.rfView.opacity, props.rfView.fitRequest]);
 
   useEffect(() => {
     const map = mapRef.current;
