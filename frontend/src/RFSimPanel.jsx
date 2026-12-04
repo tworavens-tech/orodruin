@@ -54,6 +54,38 @@ function RangeCurve({ curve, reserve }) {
   </svg>;
 }
 
+function RFOverlayKey({ snapshot, enabled, opacity }) {
+  const heatmaps = snapshot.layers.filter(layer =>
+    (enabled[layer.id] ?? layer.visible ?? true) && layer.image_data_url);
+  return <details className="rf-overlay-key" open>
+    <summary>RF Overlay Key</summary>
+    <div className="rf-overlay-key-content">
+      <h4>Link health · line colors</h4>
+      {(snapshot.status_legend ?? []).map(item => <div className="rf-key-row" key={item.id}>
+        <i className={`rf-key-line${['unknown', 'unavailable'].includes(item.id) ? ' dashed' : ''}`} style={{ color: item.color }} />
+        <span><strong>{item.label}</strong> — {item.description}</span>
+      </div>)}
+      <h4>Assets and range colors</h4>
+      <div className="rf-key-assets">{(snapshot.asset_legend ?? []).map(item => <span key={item.id}>
+        <i className={`rf-key-dot${item.id === 'receiver' ? ' ring' : ''}`} style={{ color: item.color }} />{item.label}
+      </span>)}</div>
+      <div className="rf-key-row"><span className="rf-key-symbol" aria-hidden="true">◎</span><span>Rings show range or planning extent. Directional cones follow antenna heading; circular rings are omnidirectional.</span></div>
+      <p>Planning rings are not guaranteed coverage. Sensor range outlines mark the farthest eligible sample; gaps may exist.</p>
+      <h4>Visible heatmaps · numeric scales</h4>
+      {!heatmaps.length && <p>No heatmaps enabled. Choose Coverage, Interference, Detection, or another RF view to see its scale here.</p>}
+      {heatmaps.map(layer => <section className="rf-key-surface" key={layer.id}>
+        <strong>{layer.title}</strong>
+        <div className="rf-key-units">{layer.units || 'Unitless'} · {Math.round((opacity[layer.id] ?? layer.opacity ?? .25) * 100)}% opacity</div>
+        {(layer.legend ?? []).map(item => <div className="rf-key-row" key={item.label}>
+          <i className="rf-key-swatch" style={{ background: item.color }} /><span>{item.label}</span>
+        </div>)}
+        {layer.scale_note && <p>{layer.scale_note}</p>}
+      </section>)}
+      <p>Colors apply to the labeled metric: purple detection is not link health; J/S is jammer-to-signal power, not proof of link loss. Transparent cells can mean masked or missing data.</p>
+    </div>
+  </details>;
+}
+
 function LayerControls({ layers, enabled, opacity, update }) {
   return <details className="rfsim-details"><summary>Advanced layers ({layers.length})</summary>
     {Object.entries(groupedLayers({ layers })).map(([group, entries]) => <details className="rf-layer-group" key={group}><summary>{group} ({entries.length})</summary><div className="rfsim-layers">
@@ -129,7 +161,6 @@ export default function RFSimPanel({ onSnapshot }) {
   const summary = assessment(active);
   const budget = active?.budget;
   const ems = budget?.ems_reference;
-  const activeLayers = (snapshot.layers || []).filter((layer) => (enabled[layer.id] ?? layer.visible ?? true));
   return <section className="rfsim-panel" aria-label="Simulated RF and EMS budget views">
     <div className="section-title">RF simulation</div>
     <p className="rfsim-status">SIMULATED · {snapshot.model || "RF model"} · {error ? "stale" : `contact ${age(lastContact)}`}</p>
@@ -137,9 +168,7 @@ export default function RFSimPanel({ onSnapshot }) {
     <div className="rf-view-tabs">{(snapshot.view_presets || []).map((view) => <button key={view.id} className={presetId === view.id ? "on" : ""} onClick={() => choosePreset(view.id)}>{view.label}</button>)}</div>
     <p className="rfsim-note">{(snapshot.view_presets || []).find((view) => view.id === presetId)?.description || "Selected simulation view."}</p>
     <button className="rfsim-fit" onClick={() => onSnapshot(snapshot, undefined, enabled, opacity, true)}>Fit RF scenario</button>
-    <div className="rf-legend">{(snapshot.status_legend || []).map((item) => <span key={item.id} title={item.description}><i style={{ background: item.color }} />{item.label}</span>)}</div>
-    <div className="rf-legend">{(snapshot.asset_legend || []).map((item) => <span key={item.id}><i style={{ background: item.color }} />{item.label}</span>)}</div>
-    <div className="rf-active-legends">{activeLayers.flatMap((layer) => layer.legend || []).map((item, index) => <span key={`${item.label}-${index}`}><i style={{ background: item.color }} />{item.label}</span>)}</div>
+    <RFOverlayKey snapshot={snapshot} enabled={enabled} opacity={opacity} />
     {active && <>
       <label className="rfsim-link-label">Simulated link<select value={active.id} onChange={(event) => chooseLink(event.target.value)}>{(snapshot.links || []).map((link) => <option key={link.id} value={link.id}>{link.tx_label || link.tx_entity} → {link.rx_label || link.rx_entity}</option>)}</select></label>
       <div className="rf-assessment" style={{ borderColor: summary.color }}><strong style={{ color: summary.color }}>{summary.label}</strong><span>{active.tx_label || active.tx_entity} → {active.rx_label || active.rx_entity}. {summary.reason}</span></div>
